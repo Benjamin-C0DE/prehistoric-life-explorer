@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Paleo data is read only through `dataSource` in src/lib/paleo/source.ts (PaleoDataSource interface); add external datasets (e.g. PBDB) as adapters there so the UI stays unchanged.
+- Species images live in src/assets/species/<imageKey>.jpg and are resolved by src/lib/paleo/images.ts.
+- Selected period, search text and diet filter live in the URL search params of `/`.
