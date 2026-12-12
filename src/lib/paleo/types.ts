@@ -10,14 +10,15 @@ export interface Period {
   extinctionEvents: string[];
 }
 
-export type Diet = "Carnivore" | "Herbivore" | "Omnivore" | "Filter feeder" | "Insectivore" | "Piscivore";
+/** Free text: curated entries use simple labels, PBDB entries use its ecospace diet terms. */
+export type Diet = string;
 
 export interface Species {
   id: string;
   periodId: string;
   commonName: string;
   scientificName: string;
-  classification: { kingdom: string; phylum: string; class: string; order?: string; family?: string };
+  classification: { kingdom?: string; phylum: string; class: string; order?: string; family?: string };
   group: string;
   size: string;
   diet: Diet;
@@ -25,6 +26,8 @@ export interface Species {
   description: string;
   imageKey: string;
   sources: { label: string; url: string }[];
+  /** Number of fossil occurrences in the Paleobiology Database sample, when known. */
+  occurrences?: number;
 }
 
 /** Any external dataset (e.g. Paleobiology Database) plugs in by implementing this. */
@@ -32,22 +35,5 @@ export interface PaleoDataSource {
   name: string;
   getPeriods(): Promise<Period[]>;
   getSpeciesByPeriod(periodId: string): Promise<Species[]>;
-  /** Real fossil occurrences for a period, grouped by genus. */
-  getFossilRecords(period: Period): Promise<FossilResult>;
 }
 
-export interface FossilRecord {
-  genus: string;
-  phylum: string;
-  class: string;
-  family: string;
-  occurrences: number;
-  url: string;
-}
-
-export interface FossilResult {
-  records: FossilRecord[];
-  /** Number of PBDB occurrence rows the records were built from. */
-  sampled: number;
-  error?: string;
-}

@@ -33,4 +33,4 @@ use the editor.
 - Paleo data is read only through `dataSource` in src/lib/paleo/source.ts (PaleoDataSource interface); add external datasets (e.g. PBDB) as adapters there so the UI stays unchanged.
 - Species images live in src/assets/species/<imageKey>.jpg and are resolved by src/lib/paleo/images.ts.
 - Selected period, search text and diet filter live in the URL search params of `/`.
-- Live PBDB fossil records are fetched server-side via `getPbdbRecords` (src/lib/paleo/pbdb.functions.ts) because PBDB sends no CORS headers; aggregation logic lives in pbdb.ts so it stays unit-testable.
+- The species catalogue merges curated entries with live PBDB species fetched server-side via `getPbdbSpecies` (src/lib/paleo/pbdb.functions.ts), since PBDB sends no CORS headers; PBDB-to-Species mapping lives in pbdb.ts so it stays unit-testable.
