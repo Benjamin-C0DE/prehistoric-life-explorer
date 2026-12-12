@@ -2,19 +2,22 @@ import { createFileRoute } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { z } from "zod";
-import { Search, Thermometer, Trees, Sparkles, Skull } from "lucide-react";
+import { ExternalLink, Search, Thermometer, Trees, Sparkles, Skull } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { dataSource } from "@/lib/paleo/source";
-import type { Species } from "@/lib/paleo/types";
+import type { Period, Species } from "@/lib/paleo/types";
 import { SpeciesDialog } from "@/components/paleo/SpeciesDialog";
 
 const periodsQuery = queryOptions({ queryKey: ["periods"], queryFn: () => dataSource.getPeriods() });
 const speciesQuery = (periodId: string) =>
   queryOptions({ queryKey: ["species", periodId], queryFn: () => dataSource.getSpeciesByPeriod(periodId) });
+
+const fossilsQuery = (period: Period) =>
+  queryOptions({ queryKey: ["fossils", period.id], queryFn: () => dataSource.getFossilRecords(period), staleTime: 1000 * 60 * 60 });
 
 const searchSchema = z.object({
   period: z.string().default("cambrian").catch("cambrian"),
@@ -26,8 +29,10 @@ export const Route = createFileRoute("/")({
   validateSearch: searchSchema,
   loaderDeps: ({ search }) => ({ period: search.period }),
   loader: async ({ context, deps }) => {
-    await context.queryClient.ensureQueryData(periodsQuery);
+    const periods = await context.queryClient.ensureQueryData(periodsQuery);
     await context.queryClient.ensureQueryData(speciesQuery(deps.period));
+    const period = periods.find((p) => p.id === deps.period) ?? periods[0];
+    if (period) await context.queryClient.ensureQueryData(fossilsQuery(period));
   },
   head: () => ({
     meta: [
@@ -49,6 +54,7 @@ function Index() {
   const idx = Math.max(0, periods.findIndex((p) => p.id === search.period));
   const period = periods[idx] ?? periods[0]!;
   const { data: species } = useSuspenseQuery(speciesQuery(period.id));
+  const { data: fossils } = useSuspenseQuery(fossilsQuery(period));
   const [selected, setSelected] = useState<Species | null>(null);
 
   const q = (search.q ?? "").toLowerCase();
@@ -173,6 +179,50 @@ function Index() {
             </Table>
           </div>
           <p className="mt-3 text-xs text-muted-foreground">Data: {dataSource.name}</p>
+        </section>
+
+        <section aria-label="Fossil records" className="rounded-2xl border bg-card p-5 shadow-(--shadow-card) sm:p-6">
+          <h2 className="font-display text-2xl font-bold">Fossil records from the {period.name}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Real fossil finds from the Paleobiology Database, grouped by genus and sorted by how often each was found.
+          </p>
+          {fossils.error ? (
+            <p className="mt-4 rounded-lg bg-muted p-4 text-sm text-muted-foreground">{fossils.error} Please try again later.</p>
+          ) : (
+            <div className="mt-4 max-h-[28rem] overflow-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Genus</TableHead>
+                    <TableHead className="hidden sm:table-cell">Phylum</TableHead>
+                    <TableHead>Class</TableHead>
+                    <TableHead className="hidden md:table-cell">Family</TableHead>
+                    <TableHead className="text-right">Finds</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {fossils.records
+                    .filter((r) => [r.genus, r.phylum, r.class, r.family].some((f) => f.toLowerCase().includes(q)))
+                    .map((r) => (
+                      <TableRow key={r.genus}>
+                        <TableCell>
+                          <a href={r.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold italic text-primary hover:underline">
+                            {r.genus}<ExternalLink className="size-3" aria-hidden />
+                          </a>
+                        </TableCell>
+                        <TableCell className="hidden sm:table-cell">{r.phylum}</TableCell>
+                        <TableCell>{r.class}</TableCell>
+                        <TableCell className="hidden text-muted-foreground md:table-cell">{r.family}</TableCell>
+                        <TableCell className="text-right tabular-nums">{r.occurrences}</TableCell>
+                      </TableRow>
+                    ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+          <p className="mt-3 text-xs text-muted-foreground">
+            Source: <a className="underline" href="https://paleobiodb.org" target="_blank" rel="noreferrer">Paleobiology Database</a> — top {fossils.records.length} genera from a sample of {fossils.sampled.toLocaleString()} fossil occurrences.
+          </p>
         </section>
       </main>
       <SpeciesDialog species={selected} onClose={() => setSelected(null)} />

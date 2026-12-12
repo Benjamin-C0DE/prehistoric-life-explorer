@@ -32,4 +32,22 @@ export interface PaleoDataSource {
   name: string;
   getPeriods(): Promise<Period[]>;
   getSpeciesByPeriod(periodId: string): Promise<Species[]>;
+  /** Real fossil occurrences for a period, grouped by genus. */
+  getFossilRecords(period: Period): Promise<FossilResult>;
+}
+
+export interface FossilRecord {
+  genus: string;
+  phylum: string;
+  class: string;
+  family: string;
+  occurrences: number;
+  url: string;
+}
+
+export interface FossilResult {
+  records: FossilRecord[];
+  /** Number of PBDB occurrence rows the records were built from. */
+  sampled: number;
+  error?: string;
 }
